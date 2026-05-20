@@ -1,0 +1,57 @@
+# Конфигурация zbx-partman
+# Скопируйте в /etc/zbx-partman/config.yaml и отредактируйте
+
+database:
+  # DSN для MySQL. Параметр parseTime=true обязателен.
+  # Пользователь должен иметь права: SELECT, ALTER на схему Zabbix
+  # и SELECT на information_schema.
+  dsn: "zbx_partman:CHANGEME@tcp(127.0.0.1:3306)/zabbix?parseTime=true&loc=UTC"
+  connect_timeout: 10s
+  query_timeout: 10m       # ALTER TABLE может идти долго на больших таблицах
+
+# Группы таблиц с разной гранулярностью партиций
+tables:
+  history:
+    # Дневные партиции для детальных данных
+    names:
+      - history
+      - history_uint
+      - history_str
+      - history_log
+      - history_text
+    granularity: daily
+    retention_days: 14         # сколько дней хранить (= кол-во дневных партиций)
+    create_ahead_days: 7       # на сколько дней вперёд создавать партиции
+
+  trends:
+    # Месячные партиции для агрегатов
+    names:
+      - trends
+      - trends_uint
+    granularity: monthly
+    retention_months: 60       # 5 лет
+    create_ahead_months: 3
+
+safety:
+  # Никогда не оставлять меньше N партиций в таблице.
+  # Защита от ошибки в конфиге, которая могла бы привести к удалению всего.
+  min_partitions_to_keep: 3
+
+  # Максимум партиций которые можно удалить за один запуск.
+  # Если у вас retention=14 и вдруг 50 партиций к удалению — что-то не так,
+  # лучше остановиться и разобраться.
+  max_drops_per_run: 5
+
+  # Глобальный dry-run. Если true — никаких ALTER не выполняется,
+  # только показывается что было бы сделано.
+  dry_run: false
+
+logging:
+  level: info        # debug | info | warn | error
+  format: json       # json | text
+
+metrics:
+  # Если enabled: true — поднимется HTTP endpoint с /metrics для Prometheus.
+  # Для одноразового запуска по cron обычно не нужно — оставьте false.
+  enabled: false
+  listen: "127.0.0.1:9897"
