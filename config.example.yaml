@@ -1,18 +1,18 @@
-# Конфигурация zbx-partman
-# Скопируйте в /etc/zbx-partman/config.yaml и отредактируйте
+# zbx-partman configuration
+# Copy to /etc/zbx-partman/config.yaml and edit
 
 database:
-  # DSN для MySQL. Параметр parseTime=true обязателен.
-  # Пользователь должен иметь права: SELECT, ALTER на схему Zabbix
-  # и SELECT на information_schema.
+  # MySQL DSN. The parseTime=true parameter is required.
+  # The user must have: SELECT, ALTER on the Zabbix schema
+  # and SELECT on information_schema.
   dsn: "zbx_partman:CHANGEME@tcp(127.0.0.1:3306)/zabbix?parseTime=true&loc=UTC"
   connect_timeout: 10s
-  query_timeout: 10m       # ALTER TABLE может идти долго на больших таблицах
+  query_timeout: 10m       # ALTER TABLE can run for a long time on large tables
 
-# Группы таблиц с разной гранулярностью партиций
+# Table groups with different partition granularities
 tables:
   history:
-    # Дневные партиции для детальных данных
+    # Daily partitions for detailed data
     names:
       - history
       - history_uint
@@ -20,30 +20,30 @@ tables:
       - history_log
       - history_text
     granularity: daily
-    retention_days: 14         # сколько дней хранить (= кол-во дневных партиций)
-    create_ahead_days: 7       # на сколько дней вперёд создавать партиции
+    retention_days: 14         # how many days to retain (= number of daily partitions)
+    create_ahead_days: 7       # how many days ahead to pre-create partitions
 
   trends:
-    # Месячные партиции для агрегатов
+    # Monthly partitions for aggregates
     names:
       - trends
       - trends_uint
     granularity: monthly
-    retention_months: 60       # 5 лет
+    retention_months: 60       # 5 years
     create_ahead_months: 3
 
 safety:
-  # Никогда не оставлять меньше N партиций в таблице.
-  # Защита от ошибки в конфиге, которая могла бы привести к удалению всего.
+  # Never leave fewer than N partitions in a table.
+  # Guards against a misconfiguration that could delete everything.
   min_partitions_to_keep: 3
 
-  # Максимум партиций которые можно удалить за один запуск.
-  # Если у вас retention=14 и вдруг 50 партиций к удалению — что-то не так,
-  # лучше остановиться и разобраться.
+  # Maximum number of partitions that can be dropped in a single run.
+  # If you have retention=14 and suddenly 50 partitions are up for deletion,
+  # something is wrong — better to stop and investigate.
   max_drops_per_run: 5
 
-  # Глобальный dry-run. Если true — никаких ALTER не выполняется,
-  # только показывается что было бы сделано.
+  # Global dry-run. If true — no ALTERs are executed,
+  # only shows what would be done.
   dry_run: false
 
 logging:
@@ -51,7 +51,7 @@ logging:
   format: json       # json | text
 
 metrics:
-  # Если enabled: true — поднимется HTTP endpoint с /metrics для Prometheus.
-  # Для одноразового запуска по cron обычно не нужно — оставьте false.
+  # If enabled: true — an HTTP /metrics endpoint for Prometheus is started.
+  # For one-shot cron runs this is usually not needed — leave it false.
   enabled: false
   listen: "127.0.0.1:9897"

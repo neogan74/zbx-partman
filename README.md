@@ -1,54 +1,54 @@
 # zbx-partman
 
-Управление партициями таблиц `history*` и `trends*` в Zabbix на MySQL 8.x.
+Manage partitions for `history*` and `trends*` tables in Zabbix on MySQL 8.x.
 
-## Что делает
+## What it does
 
-- Создаёт **дневные** партиции для `history`, `history_uint`, `history_str`, `history_log`, `history_text` на N дней вперёд.
-- Создаёт **месячные** партиции для `trends`, `trends_uint` на M месяцев вперёд.
-- Удаляет партиции старше retention периода через `ALTER TABLE ... DROP PARTITION` (мгновенная операция, в отличие от `DELETE` Housekeeper'а).
-- Идемпотентен — безопасен при повторных запусках.
-- Имеет `dry-run` режим для проверки плана перед применением.
-- Защищён от случайной массовой чистки: `min_partitions_to_keep` и `max_drops_per_run`.
+- Creates **daily** partitions for `history`, `history_uint`, `history_str`, `history_log`, `history_text` N days ahead.
+- Creates **monthly** partitions for `trends`, `trends_uint` M months ahead.
+- Drops partitions older than the retention period via `ALTER TABLE ... DROP PARTITION` (instant operation, unlike `DELETE` used by Housekeeper).
+- Idempotent — safe to run multiple times.
+- Has a `dry-run` mode to preview the plan before applying.
+- Protected against accidental mass cleanup: `min_partitions_to_keep` and `max_drops_per_run`.
 
-## Почему дневные/месячные?
+## Why daily/monthly?
 
-При 30GB данных в день на `history_uint` месячная партиция получается ~900GB — это:
-- очень долгий бэкап и восстановление,
-- нагрузка при `DROP PARTITION`,
-- большой объём недоступности при пересборке таблицы.
+With 30 GB of data per day on `history_uint`, a monthly partition grows to ~900 GB — that means:
+- very slow backups and restores,
+- high load during `DROP PARTITION`,
+- large unavailability window during table rebuild.
 
-Дневные партиции дают файлы по ~30GB которые удаляются за секунды.
+Daily partitions produce ~30 GB files that are dropped in seconds.
 
-Для `trends` (агрегаты по часу) данных на порядок меньше, поэтому месячных хватает.
+For `trends` (hourly aggregates) the data volume is an order of magnitude smaller, so monthly partitions are sufficient.
 
-## Требования
+## Requirements
 
-- MySQL 8.x с `innodb_file_per_table = ON`
-- Пользователь БД с правами `SELECT`, `ALTER` на схему `zabbix` и `SELECT` на `information_schema`
-- Go 1.22+ для сборки (`go build ./cmd/zbx-partman`)
+- MySQL 8.x with `innodb_file_per_table = ON`
+- A DB user with `SELECT`, `ALTER` privileges on the `zabbix` schema and `SELECT` on `information_schema`
+- Go 1.22+ to build (`go build ./cmd/zbx-partman`)
 
-## ⚠️ Важно: настройки Zabbix перед использованием
+## ⚠️ Important: Zabbix settings before use
 
-После того как партиционирование заработало, **отключите Housekeeper** для history и trends:
+Once partitioning is in place, **disable Housekeeper** for history and trends:
 
 > **Administration → General → Housekeeping**
 >
-> - Снимите галочки "Enable internal housekeeping" в секциях **History** и **Trends**.
+> - Uncheck "Enable internal housekeeping" in the **History** and **Trends** sections.
 
-Иначе Housekeeper будет параллельно пытаться удалять данные через `DELETE`, конкурируя с DROP PARTITION и съедая ресурсы БД.
+Otherwise Housekeeper will concurrently try to delete data via `DELETE`, competing with DROP PARTITION and consuming DB resources.
 
-## Сборка
+## Build
 
 ```bash
 go build -o zbx-partman ./cmd/zbx-partman
 ```
 
-## Конфигурация
+## Configuration
 
-Скопируйте `config.example.yaml` в `/etc/zbx-partman/config.yaml` и отредактируйте подключение к БД и retention периоды.
+Copy `config.example.yaml` to `/etc/zbx-partman/config.yaml` and edit the DB connection and retention periods.
 
-Создайте пользователя БД с минимально необходимыми правами:
+Create a DB user with the minimum required privileges:
 
 ```sql
 CREATE USER 'zbx_partman'@'localhost' IDENTIFIED BY 'STRONG_PASSWORD';
@@ -57,45 +57,45 @@ GRANT SELECT ON information_schema.* TO 'zbx_partman'@'localhost';
 FLUSH PRIVILEGES;
 ```
 
-## Использование
+## Usage
 
-### 1. Посмотреть текущее состояние
+### 1. Inspect current state
 
 ```
 zbx-partman -config /etc/zbx-partman/config.yaml inspect
 ```
 
-Покажет таблицу: какие из таблиц партиционированы, сколько в них партиций, имена самой старой и новой, суммарный размер.
+Shows a table: which tables are partitioned, how many partitions each has, the oldest and newest partition names, and total size.
 
-### 2. Первичная конвертация (если таблица ещё не партиционирована)
+### 2. Initial conversion (if the table is not yet partitioned)
 
-> **ВНИМАНИЕ.** Для таблиц >100GB операция `ALTER TABLE ... PARTITION BY` идёт часами и требует ~2x свободного места на диске. На больших таблицах **используйте `pt-online-schema-change`** из Percona Toolkit, см. секцию ниже.
+> **WARNING.** For tables >100 GB, `ALTER TABLE ... PARTITION BY` can run for hours and requires ~2x free disk space. For large tables **use `pt-online-schema-change`** from Percona Toolkit — see the section below.
 >
-> Сделайте бэкап перед запуском.
+> Take a backup before running.
 
-Сначала dry-run:
+First, do a dry-run:
 
 ```
 zbx-partman -dry-run init history_uint
 ```
 
-Скрипт выведет SQL, который собирается выполнить. Проверьте его. Если всё ок:
+The tool will print the SQL it intends to execute. Review it. If everything looks good:
 
 ```
 zbx-partman init history_uint
 ```
 
-Повторите для каждой нужной таблицы.
+Repeat for each table you need.
 
-### 3. Регулярное обслуживание
+### 3. Regular maintenance
 
-Dry-run чтобы посмотреть план:
+Dry-run to preview the plan:
 
 ```
 zbx-partman plan
 ```
 
-Применить:
+Apply:
 
 ```
 zbx-partman apply
@@ -105,11 +105,11 @@ zbx-partman apply
 
 ```cron
 # /etc/cron.d/zbx-partman
-# Каждый день в 03:30 — поддерживать партиции history/trends
+# Every day at 03:30 — maintain history/trends partitions
 30 3 * * *  zbx-partman  /usr/local/bin/zbx-partman -config /etc/zbx-partman/config.yaml apply >> /var/log/zbx-partman.log 2>&1
 ```
 
-### 5. systemd timer (альтернатива cron)
+### 5. systemd timer (alternative to cron)
 
 `/etc/systemd/system/zbx-partman.service`:
 
@@ -142,9 +142,9 @@ WantedBy=timers.target
 systemctl enable --now zbx-partman.timer
 ```
 
-## Первичная миграция большой таблицы через pt-online-schema-change
+## Initial migration of a large table via pt-online-schema-change
 
-Для таблиц в сотни GB прямой `ALTER TABLE` заблокирует таблицу на часы и потребует много места. Лучше так:
+For tables in the hundreds of GB, a direct `ALTER TABLE` will lock the table for hours and require a lot of disk space. Use this approach instead:
 
 ```bash
 pt-online-schema-change \
@@ -158,13 +158,13 @@ pt-online-schema-change \
   --execute
 ```
 
-Тело `ALTER` можно сгенерировать через `zbx-partman -dry-run init history_uint` — он выведет нужный SQL.
+The `ALTER` body can be generated with `zbx-partman -dry-run init history_uint` — it will print the required SQL.
 
-После того как таблица станет партиционированной, `zbx-partman apply` будет нормально её обслуживать.
+Once the table is partitioned, `zbx-partman apply` will maintain it normally.
 
-## Метрики (опционально)
+## Metrics (optional)
 
-Если включить `metrics.enabled: true`, поднимется endpoint `/metrics` для Prometheus с:
+If `metrics.enabled: true` is set, an `/metrics` endpoint for Prometheus is exposed with:
 
 - `zbx_partman_partitions_created_total{table=...}`
 - `zbx_partman_partitions_dropped_total{table=...}`
@@ -172,40 +172,40 @@ pt-online-schema-change \
 - `zbx_partman_run_duration_seconds`
 - `zbx_partman_last_success_unix`
 
-Для cron-запусков (короткие процессы) метрики обычно не нужны — лучше парсить логи. Включайте если запускаете как демон.
+For cron-based runs (short-lived processes) metrics are usually not needed — parsing logs is easier. Enable them if you run zbx-partman as a daemon.
 
-## Логи
+## Logs
 
-Скрипт пишет в stdout структурированные JSON-логи (slog). Каждая запись содержит `table`, `count`, `freed_bytes` и т.п. — удобно для агрегации.
+The tool writes structured JSON logs to stdout (slog). Each entry contains `table`, `count`, `freed_bytes`, etc. — convenient for aggregation.
 
-Для текстового вывода используйте `logging.format: text` в конфиге.
+For plain-text output use `logging.format: text` in the config.
 
-## Тесты
+## Tests
 
 ```
 go test ./...
 ```
 
-## Структура проекта
+## Project structure
 
 ```
 cmd/zbx-partman/        # CLI
-internal/config/        # загрузка YAML
-internal/db/            # подключение к MySQL + чтение information_schema
+internal/config/        # YAML loading
+internal/db/            # MySQL connection + information_schema queries
 internal/partition/     # naming, plan, manager, init
 internal/logger/        # slog wrapper
 internal/metrics/       # Prometheus
 ```
 
-## Безопасность
+## Safety
 
-- DROP PARTITION никогда не применяется к партиции в окне retention. Двойная проверка: имя партиции + её `LessThan` против вычисленного cutoff.
-- MAXVALUE-партиции (если оператор создаст вручную) **никогда** не удаляются автоматически.
-- `min_partitions_to_keep` — гарантия что после удаления останется минимум N партиций.
-- `max_drops_per_run` — за один запуск максимум N удалений. Если кандидатов больше — обрабатываются самые старые, остальные на следующий день.
+- DROP PARTITION is never applied to a partition within the retention window. Double-checked: partition name + its `LessThan` against the computed cutoff.
+- MAXVALUE partitions (if created manually by an operator) are **never** dropped automatically.
+- `min_partitions_to_keep` — guarantees that at least N partitions remain after any drop.
+- `max_drops_per_run` — at most N drops per run. If there are more candidates, the oldest ones are processed first and the rest are handled in the next run.
 
-## Что НЕ делает
+## What it does NOT do
 
-- Не управляет `events`, `auditlog`, `acknowledges` — у них своя структура и Housekeeper для них работает нормально.
-- Не делает бэкапов, не выгружает данные перед удалением. DROP PARTITION = безвозвратно.
-- Не управляет конфигурацией самого Zabbix (Housekeeper toggle) — это нужно сделать руками.
+- Does not manage `events`, `auditlog`, `acknowledges` — those have their own structure and Housekeeper handles them fine.
+- Does not take backups or export data before deletion. DROP PARTITION is permanent.
+- Does not manage Zabbix configuration (Housekeeper toggle) — that must be done manually.

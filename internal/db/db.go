@@ -1,4 +1,4 @@
-// Package db инкапсулирует работу с MySQL.
+// Package db encapsulates MySQL interactions.
 package db
 
 import (

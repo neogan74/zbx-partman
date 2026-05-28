@@ -1,4 +1,4 @@
-// Package config загружает и валидирует YAML-конфигурацию zbx-partman.
+// Package config loads and validates the YAML configuration for zbx-partman.
 package config
 
 import (
