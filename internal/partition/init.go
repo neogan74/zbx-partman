@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/yourorg/zbx-partman/internal/config"
+	"github.com/neogan74/zbx-partman/internal/config"
 )
 
 // Init конвертирует существующую (не партиционированную) таблицу в партиционированную.

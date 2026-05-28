@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/yourorg/zbx-partman/internal/metrics"
+	"github.com/neogan74/zbx-partman/internal/metrics"
 )
 
 // Manager выполняет ALTER TABLE для применения планов.

@@ -4,8 +4,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/yourorg/zbx-partman/internal/config"
-	"github.com/yourorg/zbx-partman/internal/db"
+	"github.com/neogan74/zbx-partman/internal/config"
+	"github.com/neogan74/zbx-partman/internal/db"
 )
 
 func dailyGroup() config.TableGroup {

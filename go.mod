@@ -1,4 +1,4 @@
-module github.com/yourorg/zbx-partman
+module github.com/neogan74/zbx-partman
 
 go 1.22
 

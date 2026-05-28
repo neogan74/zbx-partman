@@ -5,8 +5,8 @@ import (
 	"sort"
 	"time"
 
-	"github.com/yourorg/zbx-partman/internal/config"
-	"github.com/yourorg/zbx-partman/internal/db"
+	"github.com/neogan74/zbx-partman/internal/config"
+	"github.com/neogan74/zbx-partman/internal/db"
 )
 
 // Plan описывает что нужно сделать с одной таблицей.
