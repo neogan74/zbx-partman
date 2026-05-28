@@ -115,7 +115,7 @@ func buildAddPartitionSQL(schema, table string, specs []PartitionSpec) string {
 	return sb.String()
 }
 
-// buildDropPartitionSQL строит ALTER TABLE ... DROP PARTITION p1, p2, ...
+// buildDropPartitionSQL builds ALTER TABLE ... DROP PARTITION p1, p2, ...
 func buildDropPartitionSQL(schema, table string, names []string) string {
 	var sb strings.Builder
 	sb.WriteString("ALTER TABLE `")

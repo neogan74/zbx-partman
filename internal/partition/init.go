@@ -11,18 +11,18 @@ import (
 	"github.com/neogan74/zbx-partman/internal/config"
 )
 
-// Init конвертирует существующую (не партиционированную) таблицу в партиционированную.
+// Init converts an existing (non-partitioned) table into a partitioned one.
 //
-// ВНИМАНИЕ: на больших таблицах (сотни GB) это операция на много часов
-// и требует ~2x свободного места. Рекомендуется делать через
-// pt-online-schema-change или хотя бы в окно обслуживания.
+// WARNING: on large tables (hundreds of GB) this operation can take many hours
+// and requires ~2x free disk space. It is recommended to use
+// pt-online-schema-change or at least run this in a maintenance window.
 //
-// Эта функция выполнит ALTER TABLE ... PARTITION BY RANGE (clock) (...),
-// создав партиции от (now - retention) до (now + ahead).
-// Старые данные с clock < первой партиции потеряются — поэтому
-// первой создаём "охватную" партицию с LessThan = начало окна.
+// This function executes ALTER TABLE ... PARTITION BY RANGE (clock) (...),
+// creating partitions from (now - retention) to (now + ahead).
+// Old data with clock < first partition will be lost — so the first partition
+// is created as a "catch-all" with LessThan = start of the window.
 //
-// Возвращает SQL который будет выполнен (для dry-run) или nil после успеха.
+// Returns the SQL that would be executed (for dry-run) or nil on success.
 func Init(
 	ctx context.Context,
 	pool *sql.DB,
@@ -32,7 +32,7 @@ func Init(
 	queryTimeout time.Duration,
 	dryRun bool,
 ) (string, error) {
-	// Проверим что таблица существует и не партиционирована.
+	// Verify the table exists and is not yet partitioned.
 	var isPartitioned int
 	err := pool.QueryRowContext(ctx, `
 		SELECT COUNT(*) FROM information_schema.PARTITIONS
@@ -45,7 +45,7 @@ func Init(
 		return "", fmt.Errorf("table %s.%s is already partitioned", schema, table)
 	}
 
-	// Желаемый набор партиций.
+	// Desired set of partitions.
 	now := time.Now().UTC()
 	var specs []PartitionSpec
 	switch group.Granularity {

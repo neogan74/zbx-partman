@@ -9,25 +9,25 @@ import (
 	"github.com/neogan74/zbx-partman/internal/db"
 )
 
-// Plan описывает что нужно сделать с одной таблицей.
+// Plan describes what needs to be done for a single table.
 type Plan struct {
 	Table         string
-	IsPartitioned bool               // если false — таблица не партиционирована, нужен init
-	ToCreate      []PartitionSpec    // партиции для ADD PARTITION
-	ToDrop        []db.PartitionInfo // партиции для DROP PARTITION
-	Warnings      []string           // подозрительные ситуации (логировать, но не блокировать)
+	IsPartitioned bool               // if false — table is not partitioned, init is required
+	ToCreate      []PartitionSpec    // partitions to ADD PARTITION
+	ToDrop        []db.PartitionInfo // partitions to DROP PARTITION
+	Warnings      []string           // suspicious situations (log but do not block)
 }
 
-// Build строит план для одной таблицы.
+// Build constructs a plan for a single table.
 //
-// Логика:
-//  1. Если таблица не партиционирована — возвращаем флаг IsPartitioned=false.
-//     Apply пропустит её, оператор должен запустить init вручную.
-//  2. Желаемое = DesiredDaily/Monthly (retention .. ahead).
-//  3. ToCreate = желаемые партиции, которых нет в текущем состоянии (по имени).
-//  4. ToDrop = текущие партиции, чья верхняя граница LessThan <= cutoff,
-//     где cutoff = начало "окна хранения" (now - retention).
-//     Дополнительно фильтруем по safety.min_partitions_to_keep и max_drops_per_run.
+// Logic:
+//  1. If the table is not partitioned — return IsPartitioned=false.
+//     Apply will skip it; the operator must run init manually.
+//  2. Desired = DesiredDaily/Monthly (retention .. ahead).
+//  3. ToCreate = desired partitions not present in current state (by name).
+//  4. ToDrop = current partitions whose upper boundary LessThan <= cutoff,
+//     where cutoff = start of the "retention window" (now - retention).
+//     Additionally filtered by safety.min_partitions_to_keep and max_drops_per_run.
 func Build(
 	state db.TableState,
 	group config.TableGroup,
@@ -44,15 +44,15 @@ func Build(
 		return plan, nil
 	}
 
-	// Шаг 1: что должно быть.
+	// Step 1: what should exist.
 	var desired []PartitionSpec
 	var cutoff time.Time
 	switch group.Granularity {
 	case config.GranularityDaily:
 		desired = DesiredDaily(now, group.RetentionDays, group.CreateAheadDays)
-		// cutoff: всё что покрывает данные раньше (now - retention + 1 день).
-		// Партиция считается устаревшей если её LessThan <= cutoff
-		// (то есть весь её диапазон лежит до окна хранения).
+		// cutoff: everything covering data before (now - retention + 1 day).
+		// A partition is considered expired if its LessThan <= cutoff
+		// (i.e. its entire range lies before the retention window).
 		cutoff = startOfDayUTC(now).AddDate(0, 0, -group.RetentionDays+1)
 	case config.GranularityMonthly:
 		desired = DesiredMonthly(now, group.RetentionMonths, group.CreateAheadMonths)
@@ -61,13 +61,13 @@ func Build(
 		return plan, fmt.Errorf("unknown granularity %q", group.Granularity)
 	}
 
-	// Шаг 2: индексируем существующие партиции по имени.
+	// Step 2: index existing partitions by name.
 	existing := make(map[string]db.PartitionInfo, len(state.Partitions))
 	for _, p := range state.Partitions {
 		existing[p.Name] = p
 	}
 
-	// Шаг 3: ToCreate.
+	// Step 3: ToCreate.
 	for _, spec := range desired {
 		if _, ok := existing[spec.Name]; ok {
 			continue
@@ -75,12 +75,12 @@ func Build(
 		plan.ToCreate = append(plan.ToCreate, spec)
 	}
 
-	// Шаг 4: ToDrop. Идём по существующим, проверяем LessThan против cutoff.
+	// Step 4: ToDrop. Iterate over existing partitions, check LessThan against cutoff.
 	cutoffUnix := cutoff.Unix()
 	var candidates []db.PartitionInfo
 	for _, p := range state.Partitions {
 		if p.IsMaxValue {
-			// MAXVALUE-партицию никогда не дропаем (хотя у нас её и не должно быть).
+			// Never drop a MAXVALUE partition (though we shouldn't have one).
 			continue
 		}
 		if p.LessThan <= cutoffUnix {
@@ -88,7 +88,7 @@ func Build(
 		}
 	}
 
-	// Гарантируем что после удаления останется не меньше MinPartitionsToKeep.
+	// Ensure at least MinPartitionsToKeep partitions remain after deletion.
 	remainingAfterDrop := len(state.Partitions) - len(candidates)
 	if remainingAfterDrop < safety.MinPartitionsToKeep {
 		excess := safety.MinPartitionsToKeep - remainingAfterDrop
@@ -98,7 +98,7 @@ func Build(
 					len(candidates), safety.MinPartitionsToKeep))
 			candidates = nil
 		} else {
-			// Сортируем по LessThan ASC (самые старые первыми) и оставляем новые из candidates.
+			// Sort by LessThan ASC (oldest first) and keep the newer candidates.
 			sort.Slice(candidates, func(i, j int) bool {
 				return candidates[i].LessThan < candidates[j].LessThan
 			})
@@ -109,12 +109,12 @@ func Build(
 		}
 	}
 
-	// Защита от случайной массовой чистки.
+	// Guard against accidental mass deletion.
 	if len(candidates) > safety.MaxDropsPerRun {
 		plan.Warnings = append(plan.Warnings,
 			fmt.Sprintf("limiting drops from %d to max_drops_per_run=%d (next run will continue)",
 				len(candidates), safety.MaxDropsPerRun))
-		// Сортируем ASC чтобы дропать сначала самые старые.
+		// Sort ASC to drop the oldest partitions first.
 		sort.Slice(candidates, func(i, j int) bool {
 			return candidates[i].LessThan < candidates[j].LessThan
 		})

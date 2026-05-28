@@ -20,7 +20,7 @@ func TestMonthlyName(t *testing.T) {
 }
 
 func TestDailySpec_BoundaryIsNextDay(t *testing.T) {
-	// Партиция за 20 мая должна иметь LessThan = 21 мая 00:00 UTC.
+	// Partition for May 20 must have LessThan = May 21 00:00 UTC.
 	d := time.Date(2026, 5, 20, 13, 45, 0, 0, time.UTC)
 	s := DailySpec(d)
 	want := time.Date(2026, 5, 21, 0, 0, 0, 0, time.UTC)
@@ -45,9 +45,9 @@ func TestDesiredDaily_CountAndRange(t *testing.T) {
 	now := time.Date(2026, 5, 20, 12, 0, 0, 0, time.UTC)
 	got := DesiredDaily(now, 14, 7)
 
-	// retention=14: дни с 7 мая по 20 мая включительно = 14 дней
-	// ahead=7: дни с 21 мая по 27 мая = 7 дней
-	// итого 21 партиция
+	// retention=14: days May 7 through May 20 inclusive = 14 days
+	// ahead=7: days May 21 through May 27 = 7 days
+	// total 21 partitions
 	if len(got) != 21 {
 		t.Fatalf("count: got %d, want 21", len(got))
 	}
@@ -63,12 +63,12 @@ func TestDesiredMonthly_CountAndRange(t *testing.T) {
 	now := time.Date(2026, 5, 20, 0, 0, 0, 0, time.UTC)
 	got := DesiredMonthly(now, 60, 3)
 
-	// retention=60 месяцев + 3 ahead = 63 партиции
+	// retention=60 months + 3 ahead = 63 partitions
 	if len(got) != 63 {
 		t.Fatalf("count: got %d, want 63", len(got))
 	}
-	// retention=60: с июня 2021 (60 месяцев назад включая текущий) по май 2026.
-	// 2026-05 минус 59 месяцев = 2021-06
+	// retention=60: from June 2021 (60 months back including current) through May 2026.
+	// 2026-05 minus 59 months = 2021-06
 	if got[0].Name != "p202106" {
 		t.Errorf("first: got %s, want p202106", got[0].Name)
 	}
@@ -80,7 +80,7 @@ func TestDesiredMonthly_CountAndRange(t *testing.T) {
 func TestDesiredDaily_AcrossMonthBoundary(t *testing.T) {
 	now := time.Date(2026, 6, 2, 0, 0, 0, 0, time.UTC)
 	got := DesiredDaily(now, 5, 2)
-	wantFirst := "p20260529" // 2 июня минус 4 дня = 29 мая
+	wantFirst := "p20260529" // June 2 minus 4 days = May 29
 	wantLast := "p20260604"
 	if got[0].Name != wantFirst {
 		t.Errorf("first: got %s, want %s", got[0].Name, wantFirst)

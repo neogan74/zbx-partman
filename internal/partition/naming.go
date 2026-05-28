@@ -1,4 +1,4 @@
-// Package partition реализует основную логику управления партициями.
+// Package partition implements the core partition management logic.
 package partition
 
 import (
@@ -6,25 +6,25 @@ import (
 	"time"
 )
 
-// PartitionSpec — желаемая партиция (имя + верхняя граница диапазона эксклюзивно).
+// PartitionSpec is a desired partition (name + exclusive upper range boundary).
 type PartitionSpec struct {
-	Name     string    // p20260520 для daily, p202605 для monthly
+	Name     string    // p20260520 for daily, p202605 for monthly
 	LessThan time.Time // VALUES LESS THAN (UNIX_TIMESTAMP(<LessThan>))
 }
 
-// DailyName возвращает имя партиции для конкретного дня d.
-// Партиция p20260520 покрывает данные за 2026-05-20 (LessThan = 2026-05-21 00:00).
+// DailyName returns the partition name for day d.
+// Partition p20260520 covers data for 2026-05-20 (LessThan = 2026-05-21 00:00).
 func DailyName(d time.Time) string {
 	return fmt.Sprintf("p%04d%02d%02d", d.Year(), d.Month(), d.Day())
 }
 
-// MonthlyName возвращает имя партиции для конкретного месяца m.
-// Партиция p202605 покрывает данные за май 2026 (LessThan = 2026-06-01 00:00).
+// MonthlyName returns the partition name for month m.
+// Partition p202605 covers data for May 2026 (LessThan = 2026-06-01 00:00).
 func MonthlyName(m time.Time) string {
 	return fmt.Sprintf("p%04d%02d", m.Year(), m.Month())
 }
 
-// DailySpec строит spec для дневной партиции: покрывает день d целиком.
+// DailySpec builds a spec for a daily partition covering the full day d.
 func DailySpec(d time.Time) PartitionSpec {
 	d = startOfDayUTC(d)
 	return PartitionSpec{
@@ -33,7 +33,7 @@ func DailySpec(d time.Time) PartitionSpec {
 	}
 }
 
-// MonthlySpec строит spec для месячной партиции: покрывает месяц m целиком.
+// MonthlySpec builds a spec for a monthly partition covering the full month m.
 func MonthlySpec(m time.Time) PartitionSpec {
 	m = startOfMonthUTC(m)
 	return PartitionSpec{
@@ -52,15 +52,15 @@ func startOfMonthUTC(t time.Time) time.Time {
 	return time.Date(t.Year(), t.Month(), 1, 0, 0, 0, 0, time.UTC)
 }
 
-// DesiredDaily возвращает желаемый набор дневных партиций:
-// retention дней назад + сегодня + createAhead дней вперёд.
+// DesiredDaily returns the desired set of daily partitions:
+// retention days back + today + createAhead days forward.
 //
-// Пример: now=2026-05-20, retention=14, ahead=7 →
+// Example: now=2026-05-20, retention=14, ahead=7 →
 //
-//	партиции для дат 2026-05-06 ... 2026-05-27 (включительно).
+//	partitions for dates 2026-05-06 ... 2026-05-27 (inclusive).
 func DesiredDaily(now time.Time, retentionDays, createAheadDays int) []PartitionSpec {
 	now = startOfDayUTC(now)
-	start := now.AddDate(0, 0, -retentionDays+1) // включая сегодня — retention дней назад
+	start := now.AddDate(0, 0, -retentionDays+1) // including today — retention days back
 	end := now.AddDate(0, 0, createAheadDays)
 
 	out := make([]PartitionSpec, 0, retentionDays+createAheadDays+1)
@@ -70,7 +70,7 @@ func DesiredDaily(now time.Time, retentionDays, createAheadDays int) []Partition
 	return out
 }
 
-// DesiredMonthly — то же для месячных партиций.
+// DesiredMonthly — same as DesiredDaily but for monthly partitions.
 func DesiredMonthly(now time.Time, retentionMonths, createAheadMonths int) []PartitionSpec {
 	now = startOfMonthUTC(now)
 	start := now.AddDate(0, -retentionMonths+1, 0)

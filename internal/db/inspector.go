@@ -11,7 +11,7 @@ import (
 type PartitionInfo struct {
 	Name       string
 	LessThan   int64 // boundary from PARTITION_DESCRIPTION (UNIX timestamp)
-	IsMaxValue bool  // true для MAXVALUE-партиции
+	IsMaxValue bool  // true for a MAXVALUE partition
 	SizeBytes  int64 // DATA_LENGTH + INDEX_LENGTH
 	TableRows  int64
 }

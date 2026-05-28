@@ -1,4 +1,4 @@
-// Package metrics экспортирует Prometheus-метрики для мониторинга работы.
+// Package metrics exports Prometheus metrics for monitoring zbx-partman operation.
 package metrics
 
 import (
@@ -12,8 +12,8 @@ import (
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 )
 
-// Registry — отдельный реестр, чтобы не тащить дефолтные метрики Go runtime
-// при коротких запусках по cron.
+// Registry — a separate registry to avoid pulling in default Go runtime metrics
+// for short-lived cron runs.
 var (
 	reg = prometheus.NewRegistry()
 
@@ -48,7 +48,7 @@ func init() {
 	reg.MustRegister(PartitionsCreated, PartitionsDropped, Errors, RunDuration, LastSuccessUnix)
 }
 
-// Serve запускает HTTP-сервер с /metrics. Блокируется до отмены контекста.
+// Serve starts an HTTP server exposing /metrics. Blocks until the context is cancelled.
 func Serve(ctx context.Context, addr string, log *slog.Logger) error {
 	mux := http.NewServeMux()
 	mux.Handle("/metrics", promhttp.HandlerFor(reg, promhttp.HandlerOpts{Registry: reg}))

@@ -1,4 +1,4 @@
-// Package logger настраивает structured logger на базе log/slog.
+// Package logger configures a structured logger based on log/slog.
 package logger
 
 import (
@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-// New возвращает logger в соответствии с конфигом.
+// New returns a logger configured according to the given settings.
 // format: "json" | "text"; level: "debug"|"info"|"warn"|"error".
 func New(level, format string) *slog.Logger {
 	var lvl slog.Level

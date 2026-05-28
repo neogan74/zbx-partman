@@ -22,7 +22,7 @@ func TestBuildAddPartitionSQL(t *testing.T) {
 			t.Errorf("missing %q in:\n%s", w, got)
 		}
 	}
-	// Проверим конкретный timestamp: 2026-05-21 00:00:00 UTC = 1779321600
+	// Verify the exact timestamp: 2026-05-21 00:00:00 UTC = 1779321600
 	if !strings.Contains(got, "1779321600") {
 		t.Errorf("expected unix timestamp 1779321600 in SQL:\n%s", got)
 	}
