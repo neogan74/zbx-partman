@@ -11,7 +11,7 @@ import (
 	"github.com/neogan74/zbx-partman/internal/metrics"
 )
 
-// Manager выполняет ALTER TABLE для применения планов.
+// Manager executes ALTER TABLE statements to apply partition plans.
 type Manager struct {
 	pool         *sql.DB
 	schema       string
@@ -23,7 +23,7 @@ func NewManager(pool *sql.DB, schema string, log *slog.Logger, queryTimeout time
 	return &Manager{pool: pool, schema: schema, log: log, queryTimeout: queryTimeout}
 }
 
-// Apply применяет план для одной таблицы. При dryRun=true только логирует SQL.
+// Apply applies the plan for a single table. When dryRun=true it only logs the SQL.
 func (m *Manager) Apply(ctx context.Context, plan Plan, dryRun bool) error {
 	tableLog := m.log.With("table", plan.Table)
 
@@ -31,7 +31,7 @@ func (m *Manager) Apply(ctx context.Context, plan Plan, dryRun bool) error {
 		tableLog.Warn(w)
 	}
 	if !plan.IsPartitioned {
-		// init требуется отдельной командой; в обычном run пропускаем.
+		// init is required as a separate command; skip in normal run.
 		return nil
 	}
 
@@ -93,9 +93,9 @@ func (m *Manager) exec(ctx context.Context, query string) error {
 	return err
 }
 
-// buildAddPartitionSQL строит ALTER TABLE ... ADD PARTITION (...).
-// Один SQL для всех новых партиций сразу — это критично для скорости
-// (один metadata lock вместо N).
+// buildAddPartitionSQL builds ALTER TABLE ... ADD PARTITION (...).
+// A single SQL statement for all new partitions at once — critical for performance
+// (one metadata lock instead of N).
 func buildAddPartitionSQL(schema, table string, specs []PartitionSpec) string {
 	var sb strings.Builder
 	sb.WriteString("ALTER TABLE `")
@@ -115,7 +115,7 @@ func buildAddPartitionSQL(schema, table string, specs []PartitionSpec) string {
 	return sb.String()
 }
 
-// buildDropPartitionSQL строит ALTER TABLE ... DROP PARTITION p1, p2, ...
+// buildDropPartitionSQL builds ALTER TABLE ... DROP PARTITION p1, p2, ...
 func buildDropPartitionSQL(schema, table string, names []string) string {
 	var sb strings.Builder
 	sb.WriteString("ALTER TABLE `")

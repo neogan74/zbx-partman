@@ -1,4 +1,4 @@
-// Command zbx-partman управляет партициями таблиц history*/trends* в Zabbix MySQL.
+// Command zbx-partman manages partitions for history*/trends* tables in Zabbix MySQL.
 package main
 
 import (
@@ -23,21 +23,21 @@ import (
 	"github.com/neogan74/zbx-partman/internal/partition"
 )
 
-const usage = `zbx-partman — управление партициями Zabbix history*/trends*
+const usage = `zbx-partman — partition management for Zabbix history*/trends*
 
-Использование:
+Usage:
   zbx-partman [-config PATH] [-dry-run] <command> [args]
 
-Команды:
-  inspect          показать текущее состояние партиций
-  plan             показать что будет сделано (без изменений в БД)
-  apply            применить план (создать/удалить партиции)
-  init <table>     первичная конвертация существующей таблицы (ОПАСНО, читайте README)
+Commands:
+  inspect          show current partition state
+  plan             show what would be done (no DB changes)
+  apply            execute the plan (create/drop partitions)
+  init <table>     initial conversion of an existing table (DANGEROUS, read the README)
 
-Флаги:
-  -config PATH     путь к YAML-конфигу (по умолчанию /etc/zbx-partman/config.yaml)
-  -dry-run         для apply/init — только показать SQL, не выполнять
-  -version         показать версию
+Flags:
+  -config PATH     path to YAML config (default /etc/zbx-partman/config.yaml)
+  -dry-run         for apply/init — print SQL only, do not execute
+  -version         print version
 `
 
 var version = "dev"
@@ -119,7 +119,7 @@ func run() error {
 	}
 }
 
-// tableWithGroup пара "имя таблицы → её группа".
+// tableWithGroup is a pair of table name and its group.
 type tableWithGroup struct {
 	Name  string
 	Group config.TableGroup
@@ -176,7 +176,7 @@ func cmdInspect(ctx context.Context, cfg *config.Config, pool *sql.DB, schema st
 	return w.Flush()
 }
 
-// cmdPlan покрывает и plan и apply (planOnly=true для plan).
+// cmdPlan covers both plan and apply (planOnly=true for plan).
 func cmdPlan(ctx context.Context, cfg *config.Config, pool *sql.DB, schema string,
 	log *slog.Logger, planOnly bool,
 ) error {
@@ -241,7 +241,7 @@ func cmdPlan(ctx context.Context, cfg *config.Config, pool *sql.DB, schema strin
 func cmdInit(ctx context.Context, cfg *config.Config, pool *sql.DB, schema string,
 	log *slog.Logger, table string,
 ) error {
-	// Найдём группу для этой таблицы.
+	// Find the group for this table.
 	var grp config.TableGroup
 	var found bool
 	for _, t := range allTables(cfg) {

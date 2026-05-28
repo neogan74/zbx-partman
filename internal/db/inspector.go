@@ -7,35 +7,35 @@ import (
 	"strconv"
 )
 
-// PartitionInfo описывает одну партицию таблицы.
+// PartitionInfo describes a single table partition.
 type PartitionInfo struct {
 	Name       string
-	LessThan   int64 // граница из PARTITION_DESCRIPTION (UNIX timestamp)
-	IsMaxValue bool  // true для MAXVALUE-партиции
+	LessThan   int64 // boundary from PARTITION_DESCRIPTION (UNIX timestamp)
+	IsMaxValue bool  // true for a MAXVALUE partition
 	SizeBytes  int64 // DATA_LENGTH + INDEX_LENGTH
 	TableRows  int64
 }
 
-// TableState — текущее состояние одной таблицы.
+// TableState is the current state of a single table.
 type TableState struct {
 	Schema        string
 	Name          string
 	IsPartitioned bool
-	Partitions    []PartitionInfo // отсортированы по LessThan ASC
+	Partitions    []PartitionInfo // sorted by LessThan ASC
 }
 
-// Inspector читает метаданные партиций из information_schema.
+// Inspector reads partition metadata from information_schema.
 type Inspector struct {
 	pool   *sql.DB
 	schema string
 }
 
-// NewInspector принимает имя схемы (определяем из DSN отдельно — см. CurrentSchema).
+// NewInspector takes a schema name (determined separately from the DSN — see CurrentSchema).
 func NewInspector(pool *sql.DB, schema string) *Inspector {
 	return &Inspector{pool: pool, schema: schema}
 }
 
-// CurrentSchema возвращает имя текущей БД из соединения.
+// CurrentSchema returns the current database name from the connection.
 func CurrentSchema(ctx context.Context, pool *sql.DB) (string, error) {
 	var s string
 	if err := pool.QueryRowContext(ctx, "SELECT DATABASE()").Scan(&s); err != nil {
@@ -47,13 +47,13 @@ func CurrentSchema(ctx context.Context, pool *sql.DB) (string, error) {
 	return s, nil
 }
 
-// Inspect возвращает состояние всех указанных таблиц одним запросом.
+// Inspect returns the state of all specified tables in a single query.
 func (i *Inspector) Inspect(ctx context.Context, tables []string) ([]TableState, error) {
 	if len(tables) == 0 {
 		return nil, nil
 	}
 
-	// Формируем плейсхолдеры для IN (...).
+	// Build placeholders for IN (...).
 	placeholders := ""
 	args := []any{i.schema}
 	for idx, t := range tables {
@@ -64,9 +64,9 @@ func (i *Inspector) Inspect(ctx context.Context, tables []string) ([]TableState,
 		args = append(args, t)
 	}
 
-	// Один запрос на все партиции. Если таблица не партиционирована,
-	// information_schema.PARTITIONS вернёт одну строку с PARTITION_NAME = NULL —
-	// её мы интерпретируем как "не партиционирована".
+	// Single query for all partitions. If a table is not partitioned,
+	// information_schema.PARTITIONS returns one row with PARTITION_NAME = NULL —
+	// which we interpret as "not partitioned".
 	query := fmt.Sprintf(`
 		SELECT
 			TABLE_NAME,
@@ -107,7 +107,7 @@ func (i *Inspector) Inspect(ctx context.Context, tables []string) ([]TableState,
 			continue
 		}
 		if !partName.Valid {
-			// таблица существует, но не партиционирована
+			// table exists but is not partitioned
 			continue
 		}
 		st.IsPartitioned = true
@@ -135,12 +135,12 @@ func (i *Inspector) Inspect(ctx context.Context, tables []string) ([]TableState,
 		return nil, fmt.Errorf("rows.Err: %w", err)
 	}
 
-	// Проверим что все запрошенные таблицы существуют.
+	// Verify that all requested tables exist.
 	out := make([]TableState, 0, len(tables))
 	for _, t := range tables {
 		st := byTable[t]
-		// Если таблица не существует вообще — в information_schema.PARTITIONS её не будет.
-		// Проверим через TABLES.
+		// If a table does not exist at all — it will not appear in information_schema.PARTITIONS.
+		// Check via TABLES.
 		var exists bool
 		err := i.pool.QueryRowContext(ctx, `
 			SELECT 1 FROM information_schema.TABLES

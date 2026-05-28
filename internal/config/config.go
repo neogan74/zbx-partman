@@ -1,4 +1,4 @@
-// Package config загружает и валидирует YAML-конфигурацию zbx-partman.
+// Package config loads and validates the YAML configuration for zbx-partman.
 package config
 
 import (
@@ -9,7 +9,7 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// Granularity определяет шаг партиционирования.
+// Granularity defines the partition step.
 type Granularity string
 
 const (
@@ -17,7 +17,7 @@ const (
 	GranularityMonthly Granularity = "monthly"
 )
 
-// Config — корневая структура конфигурации.
+// Config is the root configuration structure.
 type Config struct {
 	Database DatabaseConfig        `yaml:"database"`
 	Tables   map[string]TableGroup `yaml:"tables"`
@@ -32,13 +32,13 @@ type DatabaseConfig struct {
 	QueryTimeout   time.Duration `yaml:"query_timeout"`
 }
 
-// TableGroup описывает группу таблиц с одинаковой стратегией партиционирования.
+// TableGroup describes a group of tables sharing the same partitioning strategy.
 type TableGroup struct {
 	Names       []string    `yaml:"names"`
 	Granularity Granularity `yaml:"granularity"`
 
-	// для daily — учитываются только *_days, для monthly — только *_months.
-	// Чтобы не плодить структур, держим оба поля и валидируем по Granularity.
+	// For daily — only *_days fields are used; for monthly — only *_months.
+	// Both fields are kept in one struct and validated based on Granularity.
 	RetentionDays     int `yaml:"retention_days,omitempty"`
 	CreateAheadDays   int `yaml:"create_ahead_days,omitempty"`
 	RetentionMonths   int `yaml:"retention_months,omitempty"`
@@ -61,7 +61,7 @@ type MetricsConfig struct {
 	Listen  string `yaml:"listen"`
 }
 
-// Load читает YAML-файл и валидирует его.
+// Load reads a YAML file and validates it.
 func Load(path string) (*Config, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
